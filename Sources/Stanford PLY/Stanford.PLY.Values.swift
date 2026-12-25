@@ -43,6 +43,18 @@ extension Stanford.PLY.Values {
         }
     }
 
+    internal func length(at index: Int) -> Int? {
+        switch self {
+        case .char(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
+        case .uchar(let values): Int(values[index])
+        case .short(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
+        case .ushort(let values): Int(values[index])
+        case .int(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
+        case .uint(let values): Int(exactly: values[index])
+        case .float, .double: nil
+        }
+    }
+
     @inlinable
     public func converted<Number: BinaryFloatingPoint>(to number: Number.Type = Number.self) -> [Number] {
         switch self {

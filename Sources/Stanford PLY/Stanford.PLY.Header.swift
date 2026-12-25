@@ -22,7 +22,7 @@ extension Stanford.PLY {
 
 extension Stanford.PLY.Header {
     private static func ending(_ bytes: [Byte]) throws(Stanford.PLY.Error) -> [UInt8] {
-        let start = bytes.prefix(5).map(\.bitPattern)
+        let start = bytes.prefix(5).lazy.map(\.bitPattern)
         guard start.starts(with: [0x70, 0x6C, 0x79]) else { throw .signature }
         switch (start.dropFirst(3).first, start.dropFirst(4).first) {
         case (0x0D, 0x0A): return [0x0D, 0x0A]
@@ -41,8 +41,8 @@ extension Stanford.PLY.Header {
         guard position < bytes.count else { throw .truncated }
         let rest = bytes[position...]
         let stop = rest.firstIndex { $0.bitPattern == ending[0] } ?? bytes.endIndex
-        let after = bytes[stop...].prefix(ending.count).map(\.bitPattern)
-        guard after.isEmpty || after == ending else { throw .header }
+        let after = bytes[stop...].prefix(ending.count).lazy.map(\.bitPattern)
+        guard after.isEmpty || after.elementsEqual(ending) else { throw .header }
         position = stop + after.count
         return bytes[rest.startIndex..<stop]
     }

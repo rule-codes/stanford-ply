@@ -24,13 +24,15 @@
             values: ([Number]) -> Values
         ) throws(Error) {
             guard UInt32(exactly: mesh.vertices.count) != nil else { throw .length }
-            let lengths = mesh.faces.map { $0.vertices.count }
-            let corners = mesh.faces.flatMap { face in face.vertices.map { UInt32(Int(bitPattern: $0)) } }
+            let short = mesh.faces.allSatisfy { UInt8(exactly: $0.vertices.count) != nil }
             let signed = Int32(exactly: mesh.vertices.count) != nil
             let lists = try Lists(
-                lengths: lengths.allSatisfy { UInt8(exactly: $0) != nil }
-                    ? .uchar(lengths.map { UInt8($0) }) : .uint(lengths.map { UInt32($0) }),
-                values: signed ? .int(corners.map { Int32($0) }) : .uint(corners)
+                lengths: short
+                    ? .uchar(mesh.faces.map { UInt8($0.vertices.count) })
+                    : .uint(mesh.faces.map { UInt32($0.vertices.count) }),
+                values: signed
+                    ? .int(mesh.faces.flatMap { $0.vertices.lazy.map { Int32(Int(bitPattern: $0)) } })
+                    : .uint(mesh.faces.flatMap { $0.vertices.lazy.map { UInt32(Int(bitPattern: $0)) } })
             )
             self.init(
                 encoding: encoding,

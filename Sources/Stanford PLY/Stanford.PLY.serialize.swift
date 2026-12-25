@@ -4,6 +4,7 @@ public import Byte
 extension Stanford.PLY {
     public func serialize() -> [Byte] {
         var output: [Byte] = []
+        output.reserveCapacity(capacity)
         serialize(into: &output)
         return output
     }
@@ -19,6 +20,7 @@ extension Stanford.PLY {
         double: (Double) -> String
     ) throws(Error) -> [Byte] {
         var output: [Byte] = []
+        output.reserveCapacity(capacity)
         try write(to: &output, double: double) { () throws(Error) in
             if isCancelled() { throw .cancelled }
         }
@@ -27,12 +29,45 @@ extension Stanford.PLY {
 
     internal static var pace: Int { 512 }
 
+    private var capacity: Int {
+        var capacity = 64
+        for line in comments { capacity += line.bytes.count + 10 }
+        for line in information { capacity += line.bytes.count + 10 }
+        for element in elements {
+            capacity += element.name.text.utf8.count + 32
+            for property in element.properties {
+                capacity += property.name.text.utf8.count + 32
+                switch property.column {
+                case .scalar(let values): capacity += values.size * width(of: values.scalar)
+
+                case .list(let lists):
+                    capacity += lists.lengths.size * width(of: lists.lengths.scalar)
+                    capacity += lists.values.size * width(of: lists.values.scalar)
+                }
+            }
+        }
+        return capacity
+    }
+
+    private func width(of scalar: Scalar) -> Int {
+        guard encoding == .ascii else { return scalar.size }
+        return switch scalar {
+        case .char, .uchar: 5
+        case .short, .ushort: 7
+        case .int, .uint: 12
+        case .float: 16
+        case .double: 25
+        }
+    }
+
     private func write<Output, Failure: Swift::Error>(
         to output: inout Output,
         double: (Double) -> String,
         pause: () throws(Failure) -> Void
     ) throws(Failure) where Output: RangeReplaceableCollection, Output.Element == Byte {
-        Self.append("ply\nformat \(encoding.rawValue) 1.0\n", to: &output)
+        Self.append("ply\nformat ", to: &output)
+        Self.append(encoding.rawValue, to: &output)
+        Self.append(" 1.0\n", to: &output)
         Self.append(comments, after: "comment", to: &output)
         Self.append(information, after: "obj_info", to: &output)
         for element in elements { Self.append(header: element, to: &output) }
@@ -65,14 +100,25 @@ extension Stanford.PLY {
         header element: Element,
         to output: inout Output
     ) where Output: RangeReplaceableCollection, Output.Element == Byte {
-        append("element \(element.name.text) \(element.count)\n", to: &output)
+        append("element ", to: &output)
+        append(element.name.text, to: &output)
+        append(" ", to: &output)
+        append("\(element.count)", to: &output)
+        append("\n", to: &output)
         for property in element.properties {
-            let type =
-                switch property.column {
-                case .scalar(let values): values.scalar.rawValue
-                case .list(let lists): "list \(lists.lengths.scalar.rawValue) \(lists.values.scalar.rawValue)"
-                }
-            append("property \(type) \(property.name.text)\n", to: &output)
+            append("property ", to: &output)
+            switch property.column {
+            case .scalar(let values): append(values.scalar.rawValue, to: &output)
+
+            case .list(let lists):
+                append("list ", to: &output)
+                append(lists.lengths.scalar.rawValue, to: &output)
+                append(" ", to: &output)
+                append(lists.values.scalar.rawValue, to: &output)
+            }
+            append(" ", to: &output)
+            append(property.name.text, to: &output)
+            append("\n", to: &output)
         }
     }
 
@@ -83,17 +129,15 @@ extension Stanford.PLY {
         pause: () throws(Failure) -> Void
     ) throws(Failure) where Output: RangeReplaceableCollection, Output.Element == Byte {
         guard let first = element.properties.first else { return }
-        let ranges = element.properties.map { property -> [Range<Int>] in
-            guard case .list(let lists) = property.column else { return [] }
-            return lists.ranges
-        }
+        let listed = element.properties.contains { if case .list = $0.column { true } else { false } }
+        var ends = [Int](repeating: 0, count: listed ? element.properties.count : 0)
         var line: [Byte] = []
         var text = ""
         for row in 0..<first.column.size {
             if row.isMultiple(of: Self.pace) {
                 try pause()
-                output.append(contentsOf: Array(utf8: text))
-                text = ""
+                Self.append(text, to: &output)
+                text.removeAll(keepingCapacity: true)
             }
             line.removeAll(keepingCapacity: true)
             var separator = ""
@@ -103,13 +147,15 @@ extension Stanford.PLY {
                 text += Self.word(values, at: index, double: double)
                 separator = " "
             }
-            for (property, ranges) in zip(element.properties, ranges) {
+            for (index, property) in element.properties.enumerated() {
                 switch property.column {
                 case .scalar(let values): append(values, at: row)
 
                 case .list(let lists):
                     append(lists.lengths, at: row)
-                    for item in ranges[row] { append(lists.values, at: item) }
+                    let start = ends[index]
+                    ends[index] += lists.lengths.length(at: row) ?? 0
+                    for item in start..<ends[index] { append(lists.values, at: item) }
                 }
             }
             if encoding == .ascii {
@@ -118,7 +164,7 @@ extension Stanford.PLY {
                 output.append(contentsOf: line)
             }
         }
-        output.append(contentsOf: Array(utf8: text))
+        Self.append(text, to: &output)
     }
 
     private static func word(_ values: Values, at index: Int, double: (Double) -> String) -> String {

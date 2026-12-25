@@ -4,10 +4,10 @@ extension Stanford.PLY {
         public let values: Values
 
         public init(lengths: Values, values: Values) throws(Error) {
-            guard let counts = lengths.ordinals else { throw .length }
+            guard lengths.scalar != .float, lengths.scalar != .double else { throw .length }
             var rest = values.size
-            for count in counts {
-                guard let length = Int(exactly: count), length <= rest else { throw .length }
+            for index in 0..<lengths.size {
+                guard let length = lengths.length(at: index), length <= rest else { throw .length }
                 rest -= length
             }
             guard rest == 0 else { throw .length }
@@ -20,9 +20,9 @@ extension Stanford.PLY {
 extension Stanford.PLY.Lists {
     public var ranges: [Range<Int>] {
         var end = 0
-        return (lengths.ordinals ?? []).map { length in
+        return (0..<lengths.size).map { index in
             let start = end
-            end += Int(bitPattern: length)
+            end += lengths.length(at: index) ?? 0
             return start..<end
         }
     }
