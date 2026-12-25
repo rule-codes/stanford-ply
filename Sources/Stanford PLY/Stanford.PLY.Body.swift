@@ -32,12 +32,14 @@ extension Stanford.PLY.Body {
     internal var isAtEnd: Bool { position == limit }
 
     internal mutating func element(
-        _ declaration: Stanford.PLY.Declaration
+        _ declaration: Stanford.PLY.Declaration,
+        isCancelled: () -> Bool
     ) throws(Stanford.PLY.Error) -> Stanford.PLY.Element {
-        var starts = try rows(of: declaration)
+        var starts = try rows(of: declaration, isCancelled: isCancelled)
         var properties: [Stanford.PLY.Property] = []
         properties.reserveCapacity(declaration.properties.count)
         for (name, length, scalar) in declaration.properties {
+            guard !isCancelled() else { throw .cancelled }
             let width = width(of: scalar)
             guard let length else {
                 properties.append(Stanford.PLY.Property(name, .scalar(try values(scalar, at: starts))))
@@ -64,13 +66,17 @@ extension Stanford.PLY.Body {
         )
     }
 
-    private mutating func rows(of declaration: Stanford.PLY.Declaration) throws(Stanford.PLY.Error) -> [Int] {
+    private mutating func rows(
+        of declaration: Stanford.PLY.Declaration,
+        isCancelled: () -> Bool
+    ) throws(Stanford.PLY.Error) -> [Int] {
         guard !declaration.properties.isEmpty else { return [] }
         let least = declaration.properties.reduce(0) { $0 + width(of: $1.length ?? $1.scalar) }
         guard declaration.count <= (limit - position) / least else { throw .truncated }
         var starts: [Int] = []
         starts.reserveCapacity(declaration.count)
-        for _ in 0..<declaration.count {
+        for row in 0..<declaration.count {
+            if row.isMultiple(of: Stanford.PLY.pace), isCancelled() { throw .cancelled }
             starts.append(position)
             for (_, length, scalar) in declaration.properties {
                 guard let length else {

@@ -264,3 +264,54 @@ extension `Stanford.PLY Tests` {
         }
     }
 }
+
+extension `Stanford.PLY Tests` {
+    fileprivate static func second() -> () -> Bool {
+        var asked = 0
+        return {
+            asked += 1
+            return asked == 2
+        }
+    }
+
+    @Test
+    func `The caller chooses how a text writes its doubles`() throws {
+        let document = Stanford.PLY(
+            encoding: .ascii,
+            elements: [
+                try Stanford.PLY.Element(
+                    .vertex,
+                    count: 2,
+                    properties: [
+                        Stanford.PLY.Property(.x, .scalar(.double([1, 0.5]))),
+                        Stanford.PLY.Property(.y, .scalar(.uchar([7, 8]))),
+                    ]
+                )
+            ]
+        )
+        let header = Self.header("ascii", "element vertex 2", "property double x", "property uchar y")
+        #expect(document.serialize() == Self.bytes(header + "1.0 7\n0.5 8\n"))
+        let compact = try document.serialize { Int(exactly: $0).map(String.init) ?? "\($0)" }
+        #expect(compact == Self.bytes(header + "1 7\n0.5 8\n"))
+    }
+
+    @Test(arguments: Stanford.PLY.Encoding.allCases)
+    func `Reading and writing stop when they are cancelled`(_ encoding: Stanford.PLY.Encoding) throws {
+        let document = Stanford.PLY(
+            encoding: encoding,
+            elements: [
+                try Stanford.PLY.Element(
+                    .vertex,
+                    count: 2000,
+                    properties: [Stanford.PLY.Property(.x, .scalar(.double(Array(repeating: 1, count: 2000))))]
+                )
+            ]
+        )
+        #expect(throws: Stanford.PLY.Error.cancelled) {
+            try Stanford.PLY.parse(document.serialize(), isCancelled: Self.second())
+        }
+        #expect(throws: Stanford.PLY.Error.cancelled) {
+            try document.serialize(isCancelled: Self.second()) { "\($0)" }
+        }
+    }
+}

@@ -10,5 +10,6 @@ extension Stanford.PLY {
         case length
         case vertices
         case faces
+        case cancelled
     }
 }
