@@ -19,7 +19,7 @@ let package = Package(
         .trait(name: "Mesh", description: "Conversions between a PLY document and a mesh")
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/stanford", branch: "main"),
+        .package(url: "https://github.com/rule-codes/stanford-publications", branch: "main"),
         .package(url: "https://github.com/rule-codes/binary", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
@@ -32,7 +32,7 @@ let package = Package(
         .target(
             name: "Stanford PLY",
             dependencies: [
-                .product(name: "Stanford", package: "stanford"),
+                .product(name: "Stanford", package: "stanford-publications"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Cardinal", package: "cardinal"),
