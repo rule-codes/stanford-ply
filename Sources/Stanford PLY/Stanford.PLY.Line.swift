@@ -1,7 +1,7 @@
 public import Byte
 
 extension Stanford.PLY {
-    @frozen public struct Line: Hashable, Sendable {
+    @frozen public struct Line: Hashable {
         public let bytes: [Byte]
 
         public init?(_ bytes: [Byte]) {

@@ -1,7 +1,7 @@
 public import Cardinal
 
 extension Stanford.PLY {
-    @frozen public struct Element: Hashable, Sendable {
+    @frozen public struct Element: Hashable {
         public let name: Name
         public let count: Cardinal
         public let properties: [Property]

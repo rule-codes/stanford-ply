@@ -1,5 +1,5 @@
 extension Stanford.PLY.Property {
-    @frozen public enum Column: Hashable, Sendable {
+    @frozen public enum Column: Hashable {
         case scalar(Stanford.PLY.Values)
         case list(Stanford.PLY.Lists)
     }

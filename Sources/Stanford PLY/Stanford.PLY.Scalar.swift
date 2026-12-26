@@ -1,5 +1,5 @@
 extension Stanford.PLY {
-    @frozen public enum Scalar: String, Hashable, Sendable, CaseIterable {
+    @frozen public enum Scalar: String, Hashable, CaseIterable {
         case char
         case uchar
         case short

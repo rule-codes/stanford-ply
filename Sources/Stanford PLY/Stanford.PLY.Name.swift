@@ -1,5 +1,5 @@
 extension Stanford.PLY {
-    @frozen public struct Name: Hashable, Sendable {
+    @frozen public struct Name: Hashable {
         public let text: String
 
         public init?(_ text: String) {

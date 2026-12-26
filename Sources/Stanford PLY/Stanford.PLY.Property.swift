@@ -1,5 +1,5 @@
 extension Stanford.PLY {
-    @frozen public struct Property: Hashable, Sendable {
+    @frozen public struct Property: Hashable {
         public let name: Name
         public let column: Column
 

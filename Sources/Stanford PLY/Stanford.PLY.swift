@@ -1,5 +1,5 @@
 extension Stanford {
-    @frozen public struct PLY: Hashable, Sendable {
+    @frozen public struct PLY: Hashable {
         public var encoding: Encoding
         public var comments: [Line]
         public var information: [Line]

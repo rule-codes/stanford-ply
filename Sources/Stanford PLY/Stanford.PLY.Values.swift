@@ -2,7 +2,7 @@ public import Cardinal
 public import Ordinal
 
 extension Stanford.PLY {
-    @frozen public enum Values: Hashable, Sendable {
+    @frozen public enum Values: Hashable {
         case char([Int8])
         case uchar([UInt8])
         case short([Int16])
