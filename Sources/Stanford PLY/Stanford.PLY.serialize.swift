@@ -65,34 +65,27 @@ extension Stanford.PLY {
         double: (Double) -> String,
         pause: () throws(Failure) -> Void
     ) throws(Failure) where Output: RangeReplaceableCollection, Output.Element == Byte {
-        Self.append("ply\nformat ", to: &output)
-        Self.append(encoding.rawValue, to: &output)
-        Self.append(" 1.0\n", to: &output)
+        output.append(utf8: "ply\nformat ")
+        output.append(utf8: encoding.rawValue)
+        output.append(utf8: " 1.0\n")
         Self.append(comments, after: "comment", to: &output)
         Self.append(information, after: "obj_info", to: &output)
         for element in elements { Self.append(header: element, to: &output) }
-        Self.append("end_header\n", to: &output)
+        output.append(utf8: "end_header\n")
         for element in elements { try append(body: element, to: &output, double: double, pause: pause) }
     }
 }
 
 extension Stanford.PLY {
     private static func append<Output>(
-        _ text: String,
-        to output: inout Output
-    ) where Output: RangeReplaceableCollection, Output.Element == Byte {
-        output.append(contentsOf: text.utf8.lazy.map(Byte.init(bitPattern:)))
-    }
-
-    private static func append<Output>(
         _ lines: [Line],
         after keyword: String,
         to output: inout Output
     ) where Output: RangeReplaceableCollection, Output.Element == Byte {
         for line in lines {
-            append(line.bytes.isEmpty ? keyword : keyword + " ", to: &output)
+            output.append(utf8: line.bytes.isEmpty ? keyword : keyword + " ")
             output.append(contentsOf: line.bytes)
-            append("\n", to: &output)
+            output.append(utf8: "\n")
         }
     }
 
@@ -100,25 +93,25 @@ extension Stanford.PLY {
         header element: Element,
         to output: inout Output
     ) where Output: RangeReplaceableCollection, Output.Element == Byte {
-        append("element ", to: &output)
-        append(element.name.text, to: &output)
-        append(" ", to: &output)
-        append("\(element.count)", to: &output)
-        append("\n", to: &output)
+        output.append(utf8: "element ")
+        output.append(utf8: element.name.text)
+        output.append(utf8: " ")
+        output.append(utf8: "\(element.count)")
+        output.append(utf8: "\n")
         for property in element.properties {
-            append("property ", to: &output)
+            output.append(utf8: "property ")
             switch property.column {
-            case .scalar(let values): append(values.scalar.rawValue, to: &output)
+            case .scalar(let values): output.append(utf8: values.scalar.rawValue)
 
             case .list(let lists):
-                append("list ", to: &output)
-                append(lists.lengths.scalar.rawValue, to: &output)
-                append(" ", to: &output)
-                append(lists.values.scalar.rawValue, to: &output)
+                output.append(utf8: "list ")
+                output.append(utf8: lists.lengths.scalar.rawValue)
+                output.append(utf8: " ")
+                output.append(utf8: lists.values.scalar.rawValue)
             }
-            append(" ", to: &output)
-            append(property.name.text, to: &output)
-            append("\n", to: &output)
+            output.append(utf8: " ")
+            output.append(utf8: property.name.text)
+            output.append(utf8: "\n")
         }
     }
 
@@ -132,19 +125,14 @@ extension Stanford.PLY {
         let listed = element.properties.contains { if case .list = $0.column { true } else { false } }
         var ends = [Int](repeating: 0, count: listed ? element.properties.count : 0)
         var line: [Byte] = []
-        var text = ""
         for row in 0..<first.column.size {
-            if row.isMultiple(of: Self.pace) {
-                try pause()
-                Self.append(text, to: &output)
-                text.removeAll(keepingCapacity: true)
-            }
+            if row.isMultiple(of: Self.pace) { try pause() }
             line.removeAll(keepingCapacity: true)
             var separator = ""
             func append(_ values: Values, at index: Int) {
                 guard encoding == .ascii else { return self.append(values, at: index, to: &line) }
-                text += separator
-                text += Self.word(values, at: index, double: double)
+                line.append(utf8: separator)
+                line.append(utf8: Self.word(values, at: index, double: double))
                 separator = " "
             }
             for (index, property) in element.properties.enumerated() {
@@ -158,13 +146,9 @@ extension Stanford.PLY {
                     for item in start..<ends[index] { append(lists.values, at: item) }
                 }
             }
-            if encoding == .ascii {
-                text += "\n"
-            } else {
-                output.append(contentsOf: line)
-            }
+            if encoding == .ascii { line.append(utf8: "\n") }
+            output.append(contentsOf: line)
         }
-        Self.append(text, to: &output)
     }
 
     private static func word(_ values: Values, at index: Int, double: (Double) -> String) -> String {
