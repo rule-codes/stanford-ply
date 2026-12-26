@@ -66,6 +66,29 @@
         }
 
         @Test
+        func `A face of more corners than a byte counts is written with wider lengths`() throws {
+            let zeros = Stanford.PLY.Values.float(Array(repeating: 0, count: 256))
+            let points = try Stanford.PLY.Element(
+                .vertex,
+                count: 256,
+                properties: [.x, .y, .z].map { Stanford.PLY.Property($0, .scalar(zeros)) }
+            )
+            let lists = try Stanford.PLY.Lists(lengths: .ushort([256]), values: .int((0..<256).map { $0 }))
+            let face = try Stanford.PLY.Element(
+                .face,
+                count: 1,
+                properties: [Stanford.PLY.Property(.vertexIndices, .list(lists))]
+            )
+            let mesh = try Mesh<Point<3, Float>>(Stanford.PLY(encoding: .ascii, elements: [points, face]))
+            guard case .list(let written) = try Stanford.PLY(mesh)[.face]?[.vertexIndices] else {
+                Issue.record("No faces")
+                return
+            }
+            #expect(written.lengths == .uint([256]))
+            #expect(written.values == lists.values)
+        }
+
+        @Test
         func `A document that is no mesh is refused`() throws {
             let points = try Stanford.PLY.Element(
                 .vertex,

@@ -18,6 +18,10 @@
             try self.init(mesh, encoding: encoding) { .double($0) }
         }
 
+        private static func indices<Number, Index: FixedWidthInteger>(of mesh: Mesh<Point<3, Number>>) -> [Index] {
+            mesh.faces.flatMap { $0.vertices.lazy.map { Index(Int(bitPattern: $0)) } }
+        }
+
         private init<Number>(
             _ mesh: Mesh<Point<3, Number>>,
             encoding: Encoding,
@@ -30,9 +34,7 @@
                 lengths: short
                     ? .uchar(mesh.faces.map { UInt8($0.vertices.count) })
                     : .uint(mesh.faces.map { UInt32($0.vertices.count) }),
-                values: signed
-                    ? .int(mesh.faces.flatMap { $0.vertices.lazy.map { Int32(Int(bitPattern: $0)) } })
-                    : .uint(mesh.faces.flatMap { $0.vertices.lazy.map { UInt32(Int(bitPattern: $0)) } })
+                values: signed ? .int(Self.indices(of: mesh)) : .uint(Self.indices(of: mesh))
             )
             self.init(
                 encoding: encoding,

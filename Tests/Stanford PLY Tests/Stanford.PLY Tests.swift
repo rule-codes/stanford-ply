@@ -315,3 +315,35 @@ extension `Stanford.PLY Tests` {
         }
     }
 }
+
+extension `Stanford.PLY Tests` {
+    @Test(arguments: [
+        Stanford.PLY.Values.char([0, 2]), .uchar([0, 2]), .short([0, 2]), .ushort([0, 2]),
+        .int([0, 2]), .uint([0, 2]), .float([0, 2]), .double([0, 2]),
+    ])
+    func `Values of every type are counted and converted`(_ values: Stanford.PLY.Values) {
+        #expect(values.count == 2)
+        #expect(values.converted(to: Double.self) == [0, 2])
+    }
+
+    @Test(arguments: [
+        Stanford.PLY.Values.char([0, 2]), .uchar([0, 2]), .short([0, 2]),
+        .ushort([0, 2]), .int([0, 2]), .uint([0, 2]),
+    ])
+    func `Lengths of every whole type split the values into lists`(_ lengths: Stanford.PLY.Values) throws {
+        let lists = try Stanford.PLY.Lists(lengths: lengths, values: .uchar([7, 8]))
+        #expect(lists.ranges == [0..<0, 0..<2])
+    }
+
+    @Test(arguments: [Stanford.PLY.Values.char([-1]), .short([-1]), .int([-1])])
+    func `A negative length is refused`(_ lengths: Stanford.PLY.Values) {
+        #expect(throws: Stanford.PLY.Error.length) {
+            try Stanford.PLY.Lists(lengths: lengths, values: .uchar([]))
+        }
+    }
+
+    @Test
+    func `A name describes itself by its text`() {
+        #expect(Stanford.PLY.Name.vertexIndices.description == "vertex_indices")
+    }
+}
