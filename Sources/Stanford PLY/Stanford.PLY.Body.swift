@@ -9,20 +9,20 @@ extension Stanford.PLY {
         private let limit: Int
         private var position: Int
 
-        internal init(_ bytes: [Byte], from start: Int, encoding: Encoding) {
+        internal init(_ bytes: [Byte], from rest: ArraySlice<Byte>, encoding: Encoding) {
             self.bytes = bytes
             switch encoding {
             case .ascii:
                 endianness = nil
-                words = Self.words(of: bytes, from: start)
+                words = Self.words(of: rest)
                 position = 0
                 limit = words.count
 
             case .binaryLittleEndian, .binaryBigEndian:
                 endianness = encoding == .binaryLittleEndian ? .little : .big
                 words = []
-                position = start
-                limit = bytes.count
+                position = rest.startIndex
+                limit = rest.endIndex
             }
         }
     }
@@ -43,17 +43,18 @@ extension Stanford.PLY.Body {
             let width = width(of: scalar)
             guard let length else {
                 properties.append(Stanford.PLY.Property(name, .scalar(try values(scalar, at: starts))))
-                for row in starts.indices { starts[row] += width }
+                for row in starts.indices { starts[row] &+= width }
                 continue
             }
-            let lengths = try values(length, at: starts)
-            guard let counts = lengths.ordinals else { throw .value }
+            let lengths = try values(length.scalar, at: starts)
             var items: [Int] = []
-            for (row, count) in counts.enumerated() {
-                let first = starts[row] + self.width(of: length)
-                let length = Int(bitPattern: count)
-                let end = first + length * width
-                items.append(contentsOf: stride(from: first, to: end, by: width))
+            for row in starts.indices {
+                var item = starts[row] &+ self.width(of: length.scalar)
+                let end = item &+ lengths.range(at: row, from: 0).count &* width
+                while item < end {
+                    items.append(item)
+                    item &+= width
+                }
                 starts[row] = end
             }
             let lists = try Stanford.PLY.Lists(lengths: lengths, values: try values(scalar, at: items))
@@ -71,8 +72,8 @@ extension Stanford.PLY.Body {
         isCancelled: () -> Bool
     ) throws(Stanford.PLY.Error) -> [Int] {
         guard !declaration.properties.isEmpty else { return [] }
-        let least = declaration.properties.reduce(0) { $0 + width(of: $1.length ?? $1.scalar) }
-        guard declaration.count <= (limit - position) / least else { throw .truncated }
+        let least = declaration.properties.reduce(0) { $0 &+ width(of: $1.length?.scalar ?? $1.scalar) }
+        _ = try size(of: declaration.count, each: least)
         var starts: [Int] = []
         starts.reserveCapacity(declaration.count)
         for row in 0..<declaration.count {
@@ -84,7 +85,7 @@ extension Stanford.PLY.Body {
                     continue
                 }
                 let start = position
-                try advance(by: 1, of: length)
+                try advance(by: 1, of: length.scalar)
                 try advance(by: try count(length, at: start), of: scalar)
             }
         }
@@ -95,14 +96,18 @@ extension Stanford.PLY.Body {
         by count: Int,
         of scalar: Stanford.PLY.Scalar
     ) throws(Stanford.PLY.Error) {
-        let width = width(of: scalar)
-        guard count <= (limit - position) / width else { throw .truncated }
-        position += count * width
+        position &+= try size(of: count, each: width(of: scalar))
+    }
+
+    private func size(of count: Int, each width: Int) throws(Stanford.PLY.Error) -> Int {
+        let (size, overflow) = count.multipliedReportingOverflow(by: width)
+        guard !overflow, size <= limit &- position else { throw .truncated }
+        return size
     }
 
     private func width(of scalar: Stanford.PLY.Scalar) -> Int { endianness == nil ? 1 : scalar.size }
 
-    private func count(_ scalar: Stanford.PLY.Scalar, at position: Int) throws(Stanford.PLY.Error) -> Int {
+    private func count(_ scalar: Stanford.PLY.Scalar.Whole, at position: Int) throws(Stanford.PLY.Error) -> Int {
         let count: Int? =
             switch scalar {
             case .char: Int(exactly: try number(Int8.self, at: position))
@@ -111,7 +116,6 @@ extension Stanford.PLY.Body {
             case .ushort: Int(exactly: try number(UInt16.self, at: position))
             case .int: Int(exactly: try number(Int32.self, at: position))
             case .uint: Int(exactly: try number(UInt32.self, at: position))
-            case .float, .double: nil
             }
         guard let count, count >= 0 else { throw .value }
         return count
@@ -139,7 +143,7 @@ extension Stanford.PLY.Body {
     ) throws(Stanford.PLY.Error) -> Number {
         let number =
             if let endianness {
-                Number(bytes: bytes[position..<(position + MemoryLayout<Number>.size)], endianness: endianness)
+                Number(bytes: bytes[position..<(position &+ MemoryLayout<Number>.size)], endianness: endianness)
             } else {
                 Number(word(at: position))
             }
@@ -163,19 +167,12 @@ extension Stanford.PLY.Body {
         String(decoding: bytes[words[position]].lazy.map(\.bitPattern), as: UTF8.self)
     }
 
-    private static func words(of bytes: [Byte], from start: Int) -> [Range<Int>] {
-        var words: [Range<Int>] = []
-        var first: Int?
-        for index in start..<bytes.count {
-            switch bytes[index].bitPattern {
-            case 0x09, 0x0A, 0x0D, 0x20:
-                if let begun = first { words.append(begun..<index) }
-                first = nil
-
-            default: first = first ?? index
+    private static func words(of rest: ArraySlice<Byte>) -> [Range<Int>] {
+        rest.indices.split { index in
+            switch rest[index].bitPattern {
+            case 0x09, 0x0A, 0x0D, 0x20: true
+            default: false
             }
         }
-        if let begun = first { words.append(begun..<bytes.count) }
-        return words
     }
 }

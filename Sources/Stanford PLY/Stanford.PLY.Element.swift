@@ -7,7 +7,7 @@ extension Stanford.PLY {
         public let properties: [Property]
 
         public init(_ name: Name, count: Cardinal, properties: [Property]) throws(Error) {
-            guard properties.allSatisfy({ Cardinal(UInt($0.column.size)) == count }) else { throw .length }
+            guard properties.allSatisfy({ $0.column.count == count }) else { throw .length }
             self.name = name
             self.count = count
             self.properties = properties

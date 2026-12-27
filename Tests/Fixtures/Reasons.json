@@ -1,0 +1,79 @@
+[
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Body.swift number index",
+    "digest": "18f96590fcc9d361-21bf4660f8d03bea",
+    "claim": "safe",
+    "reason": "Body.rows moves the position over each value with Body.advance, and Body.size refuses a step past limit, which is bytes.count where endianness is set. Body.element reads only at the starts that rows returns and at whole steps from them inside the row, so position plus the size of the number is at most bytes.count.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Body.swift number range",
+    "digest": "c26df497f8dd8483-21bf4660f8d03bea",
+    "claim": "safe",
+    "reason": "The size of a number is positive, and the sum does not wrap: Body.rows and Body.size let a position stand only where the whole value lies inside bytes.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Body.swift word index",
+    "digest": "0d38fa1412d62a6d-aaf27e284a3569f8",
+    "claim": "safe",
+    "reason": "Body.init takes the words from Body.words(of:), which splits the indices of a slice of the same bytes, so each word is a range of indices of bytes.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Body.swift word index",
+    "digest": "71c92c6a40f76d21-aaf27e284a3569f8",
+    "claim": "safe",
+    "reason": "Without endianness, limit is words.count and each value is one word wide. Body.rows moves the position over each value, Body.size refuses a step past limit, and Body.element reads only at the positions that rows went over.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Body.swift words index",
+    "digest": "faac272fc9c877a1-bd320ba84ee8a57a",
+    "claim": "safe",
+    "reason": "The index is an element of rest.indices, which split hands to the closure one by one.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Values.swift item index",
+    "digest": "66947c645d94d6ce-6cb40fb489def6cd",
+    "claim": "safe",
+    "reason": "Lists.init and Lists.ranges ask at the indices of the lengths. The writer asks at the rows of the first column, and Element.init refuses columns of another count; it asks for the items of a list at the ranges of its lengths, which Lists.init lets add up to exactly the values. Body.element asks at the rows of the lengths it read, one for each.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.Values.swift range range",
+    "digest": "f8e421d5144f0db0-3e592bec3e07b1d4",
+    "claim": "safe",
+    "reason": "The end moves only by a length that Values.length(at:) read, which is not negative. Lists.init refuses lengths that are together more than the count of the values, and Body.count refuses one that is no Int, so the length fits in an Int and the sum does not wrap.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.serialize.swift capacity conversion",
+    "digest": "4234ba183798775d-7d91787413767849",
+    "claim": "safe",
+    "reason": "The sum starts at 64 and only adds finite numbers that are not negative, a count times a width of Stanford.PLY.width(of:), so it is a number of at least 64, and min keeps it at 268435456 or less.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.serialize.swift append index",
+    "digest": "8aa16005946b2b3a-f1eecfa1b9eaf0f5",
+    "claim": "safe",
+    "reason": "ends holds one number for each property where listed is true, and listed is true where any property is a list, which this case is. The index counts the same properties.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.serialize.swift Stanford.PLY.width comparison",
+    "digest": "081ef909b5f1f2b9",
+    "claim": "unnoticeable",
+    "reason": "Only Stanford.PLY.capacity asks for this width, and its result goes into reserveCapacity alone: another width changes how often the output grows, never a byte that is written.",
+    "writer": 10016
+  },
+  {
+    "place": "Sources/Stanford PLY/Stanford.PLY.serialize.swift Stanford.PLY.width result",
+    "digest": "0fc3ecd1f1f8e4f3",
+    "claim": "unnoticeable",
+    "reason": "Only Stanford.PLY.capacity asks for this width, and its result goes into reserveCapacity alone: another width changes how often the output grows, never a byte that is written.",
+    "writer": 10016
+  }
+]

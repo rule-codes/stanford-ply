@@ -198,6 +198,14 @@ extension `Stanford.PLY Tests` {
     }
 
     @Test
+    func `A remark starts after the first blank behind its keyword`() throws {
+        let text = Self.header("ascii", " comment one", "\tobj_info\t two")
+        let document = try Stanford.PLY.parse(Self.bytes(text))
+        #expect(document.comments.map(\.description) == ["one"])
+        #expect(document.information.map(\.description) == [" two"])
+    }
+
+    @Test
     func `The names of types by their width are read as the names of the format`() throws {
         let names = ["int8", "uint8", "int16", "uint16", "int32", "uint32", "float32", "float64"]
         for (name, scalar) in zip(names, Stanford.PLY.Scalar.allCases) {
@@ -227,6 +235,10 @@ extension `Stanford.PLY Tests` {
 
     @Test(arguments: [
         ("plx\n", Stanford.PLY.Error.signature),
+        ("ply 1\n", .signature),
+        ("ply\r\nformat ascii 1.0\rend_header\r\n", .header),
+        ("ply\rformat ascii 1.0\rcomment two\nlines\rend_header\r", .header),
+        ("ply\nformat ascii 1.0\nend_header now\n", .header),
         ("ply\nend_header\n", .format),
         ("ply\nformat text 1.0\nend_header\n", .format),
         ("ply\nformat ascii 1.0\nformat ascii 1.0\nend_header\n", .format),
@@ -238,6 +250,9 @@ extension `Stanford.PLY Tests` {
         ("ply\nformat ascii 1.0\nmaterial 3\nend_header\n", .header),
         ("ply\nformat ascii 1.0\nelement vertex 1\nproperty uchar x\nend_header\n256\n", .value),
         ("ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nend_header\none\n", .value),
+        ("ply\nformat ascii 1.0\nelement vertex 1\nproperty double x\nend_header\none\n", .value),
+        ("ply\nformat ascii 1.0\nelement face 0\nproperty list double int x\nend_header\n", .header),
+        ("ply\nformat ascii 1.0\nelement face 1\nproperty list short int x\nend_header\n-1\n", .value),
         ("ply\nformat ascii 1.0\nelement face 1\nproperty list char int x\nend_header\n-1\n", .value),
         ("ply\nformat ascii 1.0\nelement vertex 1\nproperty uchar x\nend_header\n1 2\n", .excess),
     ])
@@ -261,6 +276,12 @@ extension `Stanford.PLY Tests` {
         }
         #expect(throws: Stanford.PLY.Error.length) {
             try Stanford.PLY.Lists(lengths: .char([-1, 2]), values: .int([1]))
+        }
+        #expect(throws: Stanford.PLY.Error.length) {
+            try Stanford.PLY.Lists(lengths: .double([]), values: .int([]))
+        }
+        #expect(throws: Stanford.PLY.Error.length) {
+            try Stanford.PLY.Lists(lengths: .uchar([1]), values: .int([1, 2]))
         }
     }
 }
@@ -317,6 +338,69 @@ extension `Stanford.PLY Tests` {
 }
 
 extension `Stanford.PLY Tests` {
+    @Test(arguments: Stanford.PLY.Encoding.allCases)
+    func `Reading stops between two properties when it is cancelled`(_ encoding: Stanford.PLY.Encoding) throws {
+        let values = Stanford.PLY.Values.uchar([1])
+        let document = Stanford.PLY(
+            encoding: encoding,
+            elements: [
+                try Stanford.PLY.Element(
+                    .vertex,
+                    count: 1,
+                    properties: [Stanford.PLY.Property(.x, .scalar(values)), Stanford.PLY.Property(.y, .scalar(values))]
+                )
+            ]
+        )
+        var asked = 0
+        #expect(throws: Stanford.PLY.Error.cancelled) {
+            try Stanford.PLY.parse(document.serialize()) {
+                asked += 1
+                return asked == 3
+            }
+        }
+    }
+
+    @Test
+    func `Reading and writing ask once in many rows whether they are cancelled`() throws {
+        let document = Stanford.PLY(
+            encoding: .binaryLittleEndian,
+            elements: [
+                try Stanford.PLY.Element(
+                    .vertex,
+                    count: 2000,
+                    properties: [Stanford.PLY.Property(.x, .scalar(.uchar(Array(repeating: 1, count: 2000))))]
+                )
+            ]
+        )
+        var asked = 0
+        let isCancelled = {
+            asked += 1
+            return false
+        }
+        let bytes = try document.serialize(isCancelled: isCancelled, double: { "\($0)" })
+        #expect((2...20).contains(asked))
+        asked = 0
+        #expect(try Stanford.PLY.parse(bytes, isCancelled: isCancelled) == document)
+        #expect((2...20).contains(asked))
+    }
+
+    @Test
+    func `Writing a document larger than memory can be cancelled`() throws {
+        let count = 1 << 20
+        let column = Stanford.PLY.Property(.x, .scalar(.double(Array(repeating: 1, count: count))))
+        let element = try Stanford.PLY.Element(
+            .vertex,
+            count: Cardinal(UInt(count)),
+            properties: Array(repeating: column, count: 1 << 6)
+        )
+        let document = Stanford.PLY(encoding: .ascii, elements: Array(repeating: element, count: 1 << 10))
+        #expect(throws: Stanford.PLY.Error.cancelled) {
+            try document.serialize(isCancelled: { true }, double: { "\($0)" })
+        }
+    }
+}
+
+extension `Stanford.PLY Tests` {
     @Test(arguments: [
         Stanford.PLY.Values.char([0, 2]), .uchar([0, 2]), .short([0, 2]), .ushort([0, 2]),
         .int([0, 2]), .uint([0, 2]), .float([0, 2]), .double([0, 2]),
@@ -333,6 +417,19 @@ extension `Stanford.PLY Tests` {
     func `Lengths of every whole type split the values into lists`(_ lengths: Stanford.PLY.Values) throws {
         let lists = try Stanford.PLY.Lists(lengths: lengths, values: .uchar([7, 8]))
         #expect(lists.ranges == [0..<0, 0..<2])
+    }
+
+    @Test(arguments: [
+        Stanford.PLY.Values.char([0, 2]), .uchar([0, 2]), .short([0, 2]),
+        .ushort([0, 2]), .int([0, 2]), .uint([0, 2]),
+    ])
+    func `Whole values are positions`(_ values: Stanford.PLY.Values) {
+        #expect(values.ordinals == [0, 2])
+    }
+
+    @Test(arguments: [Stanford.PLY.Values.int([0, -1]), .float([0]), .double([0])])
+    func `Negative values and fractions are no positions`(_ values: Stanford.PLY.Values) {
+        #expect(values.ordinals == nil)
     }
 
     @Test(arguments: [Stanford.PLY.Values.char([-1]), .short([-1]), .int([-1])])

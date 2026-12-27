@@ -1,10 +1,11 @@
 #if Mesh
     public import Mesh
     public import Point
-    internal import Polygon
+    public import Polygon
     public import Stanford_PLY
 
     extension Mesh {
+        @inlinable
         public init<Number: BinaryFloatingPoint>(
             _ document: Stanford.PLY
         ) throws(Stanford.PLY.Error) where Vertex == Point<3, Number> {
@@ -12,16 +13,21 @@
                 case .scalar(let x) = vertex[.x], case .scalar(let y) = vertex[.y], case .scalar(let z) = vertex[.z]
             else { throw .vertices }
             let (xs, ys, zs): ([Number], [Number], [Number]) = (x.converted(), y.converted(), z.converted())
-            let vertices = xs.indices.map { Point(x: xs[$0], y: ys[$0], z: zs[$0]) }
+            let vertices = zip(xs, zip(ys, zs)).map { x, rest in Point(x: x, y: rest.0, z: rest.1) }
             var faces: [Polygon<Index<Vertex>>] = []
             if let face = document[.face] {
                 guard case .list(let lists) = face[.vertexIndices] ?? face[.vertexIndex],
                     let corners = lists.values.ordinals
                 else { throw .faces }
-                for range in lists.ranges {
-                    guard range.count >= 3 else { throw .faces }
-                    let indices = corners[range].map { Index<Vertex>(_unchecked: $0) }
-                    faces.append(Polygon(indices[0], indices[1], indices[2], remaining: Array(indices.dropFirst(3))))
+                var rest = corners[...]
+                do throws(Polygon<Index<Vertex>>.Error) {
+                    faces = try lists.ranges.map { range throws(Polygon<Index<Vertex>>.Error) in
+                        let indices = rest.prefix(range.count).map { Index<Vertex>(_unchecked: $0) }
+                        rest = rest.dropFirst(range.count)
+                        return try Polygon(vertices: indices)
+                    }
+                } catch {
+                    throw .faces
                 }
             }
             do throws(Mesh.Error) {

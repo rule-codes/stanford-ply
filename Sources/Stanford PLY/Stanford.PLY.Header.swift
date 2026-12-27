@@ -6,16 +6,15 @@ extension Stanford.PLY {
         internal private(set) var comments: [Line] = []
         internal private(set) var information: [Line] = []
         internal private(set) var declarations: [Declaration] = []
-        internal private(set) var end = 0
+        internal private(set) var rest: ArraySlice<Byte>
 
         internal init(_ bytes: [Byte]) throws(Error) {
             let ending = try Self.ending(bytes)
-            end = 3 + ending.count
+            rest = bytes.dropFirst(3).dropFirst(ending.count)
             while true {
-                let line = try Self.line(of: bytes, at: &end, ending: ending)
+                let line = try Self.line(of: &rest, ending: ending)
                 guard try read(line) else { break }
             }
-            guard encoding != nil else { throw .format }
         }
     }
 }
@@ -34,17 +33,16 @@ extension Stanford.PLY.Header {
     }
 
     private static func line(
-        of bytes: [Byte],
-        at position: inout Int,
+        of rest: inout ArraySlice<Byte>,
         ending: [UInt8]
     ) throws(Stanford.PLY.Error) -> ArraySlice<Byte> {
-        guard position < bytes.count else { throw .truncated }
-        let rest = bytes[position...]
-        let stop = rest.firstIndex { $0.bitPattern == ending[0] } ?? bytes.endIndex
-        let after = bytes[stop...].prefix(ending.count).lazy.map(\.bitPattern)
+        guard !rest.isEmpty else { throw .truncated }
+        let line = rest.prefix { $0.bitPattern != ending.first }
+        rest = rest.dropFirst(line.count)
+        let after = rest.prefix(ending.count).lazy.map(\.bitPattern)
         guard after.isEmpty || after.elementsEqual(ending) else { throw .header }
-        position = stop + after.count
-        return bytes[rest.startIndex..<stop]
+        rest = rest.dropFirst(ending.count)
+        return line
     }
 
     private mutating func read(_ line: ArraySlice<Byte>) throws(Stanford.PLY.Error) -> Bool {
@@ -94,22 +92,23 @@ extension Stanford.PLY.Header {
     }
 
     private mutating func property(_ words: [String]) throws(Stanford.PLY.Error) {
-        guard let last = declarations.indices.last, let word = words.last, let name = Stanford.PLY.Name(word) else {
+        guard var declaration = declarations.popLast(), let word = words.last, let name = Stanford.PLY.Name(word) else {
             throw .header
         }
         switch words.count {
         case 3:
             guard let scalar = Stanford.PLY.Scalar(word: words[1]) else { throw .header }
-            declarations[last].properties.append((name, nil, scalar))
+            declaration.properties.append((name, nil, scalar))
 
         case 5:
             guard words[1] == "list",
-                let length = Stanford.PLY.Scalar(word: words[2]), length != .float, length != .double,
+                let length = Stanford.PLY.Scalar(word: words[2]).flatMap(Stanford.PLY.Scalar.Whole.init),
                 let scalar = Stanford.PLY.Scalar(word: words[3])
             else { throw .header }
-            declarations[last].properties.append((name, length, scalar))
+            declaration.properties.append((name, length, scalar))
 
         default: throw .header
         }
+        declarations.append(declaration)
     }
 }

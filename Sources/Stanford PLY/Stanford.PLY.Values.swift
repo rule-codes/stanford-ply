@@ -28,31 +28,39 @@ extension Stanford.PLY.Values {
         }
     }
 
-    public var count: Cardinal { Cardinal(UInt(size)) }
+    public var count: Cardinal { Cardinal(UInt(bitPattern: indices.count)) }
 
-    internal var size: Int {
+    internal var indices: Range<Int> {
         switch self {
-        case .char(let values): values.count
-        case .uchar(let values): values.count
-        case .short(let values): values.count
-        case .ushort(let values): values.count
-        case .int(let values): values.count
-        case .uint(let values): values.count
-        case .float(let values): values.count
-        case .double(let values): values.count
+        case .char(let values): values.indices
+        case .uchar(let values): values.indices
+        case .short(let values): values.indices
+        case .ushort(let values): values.indices
+        case .int(let values): values.indices
+        case .uint(let values): values.indices
+        case .float(let values): values.indices
+        case .double(let values): values.indices
         }
     }
 
-    internal func length(at index: Int) -> Int? {
+    internal static func item<Number>(_ values: [Number], at index: Int) -> Number { values[index] }
+
+    internal func length(at index: Int) -> UInt? {
         switch self {
-        case .char(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
-        case .uchar(let values): Int(values[index])
-        case .short(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
-        case .ushort(let values): Int(values[index])
-        case .int(let values): Int(exactly: values[index]).flatMap { $0 >= 0 ? $0 : nil }
-        case .uint(let values): Int(exactly: values[index])
+        case .char(let values): UInt(exactly: Self.item(values, at: index))
+        case .uchar(let values): UInt(exactly: Self.item(values, at: index))
+        case .short(let values): UInt(exactly: Self.item(values, at: index))
+        case .ushort(let values): UInt(exactly: Self.item(values, at: index))
+        case .int(let values): UInt(exactly: Self.item(values, at: index))
+        case .uint(let values): UInt(exactly: Self.item(values, at: index))
         case .float, .double: nil
         }
+    }
+
+    internal func range(at index: Int, from start: Int) -> Range<Int> {
+        var end = start
+        if let length = length(at: index) { end &+= Int(bitPattern: length) }
+        return start..<end
     }
 
     @inlinable

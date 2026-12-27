@@ -30,27 +30,27 @@ extension Stanford.PLY {
     internal static var pace: Int { 512 }
 
     private var capacity: Int {
-        var capacity = 64
-        for line in comments { capacity += line.bytes.count + 10 }
-        for line in information { capacity += line.bytes.count + 10 }
+        var capacity = 64.0
+        for line in comments { capacity += Double(line.bytes.count) + 10 }
+        for line in information { capacity += Double(line.bytes.count) + 10 }
         for element in elements {
-            capacity += element.name.text.utf8.count + 32
+            capacity += Double(element.name.text.utf8.count) + 32
             for property in element.properties {
-                capacity += property.name.text.utf8.count + 32
+                capacity += Double(property.name.text.utf8.count) + 32
                 switch property.column {
-                case .scalar(let values): capacity += values.size * width(of: values.scalar)
+                case .scalar(let values): capacity += Double(values.indices.count) * width(of: values.scalar)
 
                 case .list(let lists):
-                    capacity += lists.lengths.size * width(of: lists.lengths.scalar)
-                    capacity += lists.values.size * width(of: lists.values.scalar)
+                    capacity += Double(lists.lengths.indices.count) * width(of: lists.lengths.scalar)
+                    capacity += Double(lists.values.indices.count) * width(of: lists.values.scalar)
                 }
             }
         }
-        return capacity
+        return Int(min(capacity, 268_435_456))
     }
 
-    private func width(of scalar: Scalar) -> Int {
-        guard encoding == .ascii else { return scalar.size }
+    private func width(of scalar: Scalar) -> Double {
+        guard encoding == .ascii else { return Double(scalar.size) }
         return switch scalar {
         case .char, .uchar: 5
         case .short, .ushort: 7
@@ -125,7 +125,7 @@ extension Stanford.PLY {
         let listed = element.properties.contains { if case .list = $0.column { true } else { false } }
         var ends = [Int](repeating: 0, count: listed ? element.properties.count : 0)
         var line: [Byte] = []
-        for row in 0..<first.column.size {
+        for row in first.column.indices {
             if row.isMultiple(of: Self.pace) { try pause() }
             line.removeAll(keepingCapacity: true)
             var separator = ""
@@ -141,9 +141,9 @@ extension Stanford.PLY {
 
                 case .list(let lists):
                     append(lists.lengths, at: row)
-                    let start = ends[index]
-                    ends[index] += lists.lengths.length(at: row) ?? 0
-                    for item in start..<ends[index] { append(lists.values, at: item) }
+                    let range = lists.lengths.range(at: row, from: ends[index])
+                    ends[index] = range.upperBound
+                    for item in range { append(lists.values, at: item) }
                 }
             }
             if encoding == .ascii { line.append(utf8: "\n") }
@@ -153,27 +153,27 @@ extension Stanford.PLY {
 
     private static func word(_ values: Values, at index: Int, double: (Double) -> String) -> String {
         switch values {
-        case .char(let values): String(values[index])
-        case .uchar(let values): String(values[index])
-        case .short(let values): String(values[index])
-        case .ushort(let values): String(values[index])
-        case .int(let values): String(values[index])
-        case .uint(let values): String(values[index])
-        case .float(let values): text(values[index])
-        case .double(let values): double(values[index])
+        case .char(let values): String(Values.item(values, at: index))
+        case .uchar(let values): String(Values.item(values, at: index))
+        case .short(let values): String(Values.item(values, at: index))
+        case .ushort(let values): String(Values.item(values, at: index))
+        case .int(let values): String(Values.item(values, at: index))
+        case .uint(let values): String(Values.item(values, at: index))
+        case .float(let values): text(Values.item(values, at: index))
+        case .double(let values): double(Values.item(values, at: index))
         }
     }
 
     private func append(_ values: Values, at index: Int, to output: inout [Byte]) {
         switch values {
-        case .char(let values): append(values[index], to: &output)
-        case .uchar(let values): append(values[index], to: &output)
-        case .short(let values): append(values[index], to: &output)
-        case .ushort(let values): append(values[index], to: &output)
-        case .int(let values): append(values[index], to: &output)
-        case .uint(let values): append(values[index], to: &output)
-        case .float(let values): append(values[index].bitPattern, to: &output)
-        case .double(let values): append(values[index].bitPattern, to: &output)
+        case .char(let values): append(Values.item(values, at: index), to: &output)
+        case .uchar(let values): append(Values.item(values, at: index), to: &output)
+        case .short(let values): append(Values.item(values, at: index), to: &output)
+        case .ushort(let values): append(Values.item(values, at: index), to: &output)
+        case .int(let values): append(Values.item(values, at: index), to: &output)
+        case .uint(let values): append(Values.item(values, at: index), to: &output)
+        case .float(let values): append(Values.item(values, at: index).bitPattern, to: &output)
+        case .double(let values): append(Values.item(values, at: index).bitPattern, to: &output)
         }
     }
 

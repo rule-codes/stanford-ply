@@ -18,8 +18,30 @@
             try self.init(mesh, encoding: encoding) { .double($0) }
         }
 
-        private static func indices<Number, Index: FixedWidthInteger>(of mesh: Mesh<Point<3, Number>>) -> [Index] {
-            mesh.faces.flatMap { $0.vertices.lazy.map { Index(Int(bitPattern: $0)) } }
+        private static func values<Number, Short: FixedWidthInteger, Long: FixedWidthInteger>(
+            _ face: Face,
+            of mesh: Mesh<Point<3, Number>>,
+            upTo largest: Int,
+            short: ([Short]) -> Values,
+            long: ([Long]) -> Values
+        ) throws(Error) -> Values {
+            do throws(Error) {
+                return short(try numbers(face, of: mesh, upTo: largest))
+            } catch {
+                return long(try numbers(face, of: mesh, upTo: largest))
+            }
+        }
+
+        private static func numbers<Number, Item: FixedWidthInteger>(
+            _ face: Face,
+            of mesh: Mesh<Point<3, Number>>,
+            upTo largest: Int
+        ) throws(Error) -> [Item] {
+            guard Item(exactly: largest) != nil else { throw .length }
+            return switch face {
+            case .lengths: mesh.faces.map { Item(truncatingIfNeeded: $0.vertices.count) }
+            case .corners: mesh.faces.flatMap { $0.vertices.lazy.map { Item(truncatingIfNeeded: Int(bitPattern: $0)) } }
+            }
         }
 
         private init<Number>(
@@ -27,14 +49,21 @@
             encoding: Encoding,
             values: ([Number]) -> Values
         ) throws(Error) {
-            guard UInt32(exactly: mesh.vertices.count) != nil else { throw .length }
-            let short = mesh.faces.allSatisfy { UInt8(exactly: $0.vertices.count) != nil }
-            let signed = Int32(exactly: mesh.vertices.count) != nil
             let lists = try Lists(
-                lengths: short
-                    ? .uchar(mesh.faces.map { UInt8($0.vertices.count) })
-                    : .uint(mesh.faces.map { UInt32($0.vertices.count) }),
-                values: signed ? .int(Self.indices(of: mesh)) : .uint(Self.indices(of: mesh))
+                lengths: Self.values(
+                    .lengths,
+                    of: mesh,
+                    upTo: mesh.faces.reduce(0) { max($0, $1.vertices.count) },
+                    short: Values.uchar,
+                    long: Values.uint
+                ),
+                values: Self.values(
+                    .corners,
+                    of: mesh,
+                    upTo: mesh.vertices.count,
+                    short: Values.int,
+                    long: Values.uint
+                )
             )
             self.init(
                 encoding: encoding,

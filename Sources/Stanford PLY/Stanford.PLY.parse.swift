@@ -7,7 +7,7 @@ extension Stanford.PLY {
     ) throws(Error) -> Self {
         let header = try Header(bytes)
         guard let encoding = header.encoding else { throw .format }
-        var body = Body(bytes, from: header.end, encoding: encoding)
+        var body = Body(bytes, from: header.rest, encoding: encoding)
         var elements: [Element] = []
         elements.reserveCapacity(header.declarations.count)
         for declaration in header.declarations {
