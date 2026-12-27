@@ -27,6 +27,9 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/mesh", branch: "main"),
         .package(url: "https://github.com/rule-codes/point", branch: "main"),
         .package(url: "https://github.com/rule-codes/polygon", branch: "main"),
+        .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
+        .package(url: "https://github.com/rule-codes/process", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -53,7 +56,12 @@ let package = Package(
             dependencies: [
                 .target(name: "Stanford PLY"),
                 .product(name: "Byte", package: "byte"),
-            ]
+                .product(name: "File System", package: "file-system"),
+                .product(name: "File System Test Support", package: "file-system"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
+                .product(name: "Process", package: "process"),
+            ],
+            exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "Stanford PLY Mesh Tests",
