@@ -18,17 +18,16 @@
             try self.init(mesh, encoding: encoding) { .double($0) }
         }
 
-        private static func values<Number, Short: FixedWidthInteger, Long: FixedWidthInteger>(
+        private static func values<Number, Short: FixedWidthInteger>(
             _ face: Face,
             of mesh: Mesh<Point<3, Number>>,
             upTo largest: Int,
-            short: ([Short]) -> Values,
-            long: ([Long]) -> Values
+            short: ([Short]) -> Values
         ) throws(Error) -> Values {
             do throws(Error) {
                 return short(try numbers(face, of: mesh, upTo: largest))
             } catch {
-                return long(try numbers(face, of: mesh, upTo: largest))
+                return .uint(try numbers(face, of: mesh, upTo: largest))
             }
         }
 
@@ -54,15 +53,13 @@
                     .lengths,
                     of: mesh,
                     upTo: mesh.faces.reduce(0) { max($0, $1.vertices.count) },
-                    short: Values.uchar,
-                    long: Values.uint
+                    short: Values.uchar
                 ),
                 values: Self.values(
                     .corners,
                     of: mesh,
                     upTo: mesh.vertices.count,
-                    short: Values.int,
-                    long: Values.uint
+                    short: Values.int
                 )
             )
             self.init(
